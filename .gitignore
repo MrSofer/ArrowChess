@@ -22,3 +22,5 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+cmake-build-*/
+backend/__pycache__/*.pyc
