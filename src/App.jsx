@@ -13,9 +13,8 @@ const initialBoard = [
     "r", "n", "b", "q", "k", "b", "n", "r"
 ];
 
-const BOARD_LENGTH = 64
 
-function Square({color,value,isChosen , isLegalMove ,onSquareClick}){
+function Square({color, value, isChosen, isLegalMove, isPromotionSquare, onSquareClick, selectedPiece}){
 
     const boardColors = {
         light: "#FFE9CC",
@@ -36,8 +35,10 @@ function Square({color,value,isChosen , isLegalMove ,onSquareClick}){
         "K": "../images/white king.svg",
         "k": "../images/black king.svg",
     };
+
     const isEmpty = value === "";
 
+    const promotionShadow = isPromotionSquare && (selectedPiece === "P" || selectedPiece === "p");
 
     return (
         <button style={{
@@ -58,12 +59,12 @@ function Square({color,value,isChosen , isLegalMove ,onSquareClick}){
 
             {isLegalMove && (
                 <img
-                    src={isEmpty ? "../images/shadow_empty.png" : "/../images/shadow_take.png" }
+                    src={isEmpty ? (promotionShadow ? "../images/shadow rook.svg" : "../images/shadow_empty.png") : "/../images/shadow_take.png" }
                     alt="legal move"
                     style={{
                         position: "absolute",
-                        width: isEmpty ? "50%" : "60%",
-                        height: isEmpty ? "50%" : "60%",
+                        width: isEmpty ? ( promotionShadow ? "80%" : "50%") : "60%",
+                        height: isEmpty ? ( promotionShadow ? "80%" : "50%") : "60%",
                         zIndex: 1,
                         //opacity: 0.7,
                         pointerEvents: "none"
@@ -90,17 +91,19 @@ function Square({color,value,isChosen , isLegalMove ,onSquareClick}){
     )
 }
 
-function Board({turn,squares,onBoardClick,legalMoves,selectedSquare}){
+function Board({squares,onBoardClick,legalMoves,selectedSquare}){
 
 
     return (
         <div className="parent-container">
             <div className={"chess-board"}>
                 {squares.map((piece , index) => {
+                    const selectedPiece = selectedSquare !== null ? squares[selectedSquare] : null;
                     const row = Math.floor(index / 8);
                     const col = index % 8;
                     const isDark = (row+col) % 2 === 0;
                     const isLegal = legalMoves.includes(index);
+                    const isPromotionSquare = row === 0 || row === 7;
 
                     return(
                         <Square
@@ -109,6 +112,8 @@ function Board({turn,squares,onBoardClick,legalMoves,selectedSquare}){
                             color={isDark ? "dark" : "light"}
                             isChosen={selectedSquare === index && piece !== ""} /*todo: can't choose a piece which is not yours*/
                             isLegalMove={isLegal}
+                            selectedPiece={selectedPiece}
+                            isPromotionSquare={isPromotionSquare}
                             onSquareClick={() => {onBoardClick(index)}}
                         />
                     );
@@ -119,6 +124,7 @@ function Board({turn,squares,onBoardClick,legalMoves,selectedSquare}){
 }
 
 export default function App() {
+
     const [squares, setSquares] = useState(initialBoard)
     const [selectedSquare, setSelectedSquare] = useState(null);
     const [legalMoves, setLegalMoves] = useState([]);
@@ -129,14 +135,9 @@ export default function App() {
     }
 
     useEffect(()=>{
-        try{
-            fetch("http://localhost:8000/reset");
-        }
-        catch{
-            console.log("error - board reset");
-        }
+            fetch("http://localhost:8000/reset",{method:"GET"}).catch(e => console.log("error - board reset"));
+        },[]);
 
-    },[])
     async function handleBoardClick(i){
         let requestBody, response, json;
         if (legalMoves.includes(i)){
