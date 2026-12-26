@@ -6,7 +6,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)         # -std=c++23, not -std=gnu++23
 
 # The engine code, compiled once and shared by the program and the tests.
 # Add new .cpp files (MoveGen.cpp, ...) here.
-add_library(engine Position.cpp)
+add_library(engine Position.cpp MoveGen.cpp)
 target_include_directories(engine PUBLIC ../engine)
 
 # In Debug builds, catch memory errors and undefined behaviour at runtime.

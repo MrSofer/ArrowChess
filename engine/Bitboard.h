@@ -3,8 +3,11 @@
 
 #include <array>
 #include <bit>
+#include <cassert>
 #include <cstdint>
 #include <iostream>
+#include <string>
+#include <string_view>
 
 
 using Bitboard = std::uint64_t;
@@ -41,7 +44,21 @@ constexpr Bitboard RANK_1_BB = 0x00'00'00'00'00'00'00'FFULL;
 constexpr Square makeSquare(File f, Rank r) { return static_cast<Square>(r * FILES_COUNT + f); }
 constexpr File fileOf(Square s) { return static_cast<File>(s & 7); } // s % 8
 constexpr Rank rankOf(Square s) { return static_cast<Rank>(s >> 3); } // s / 8
-
+constexpr std::string mapSquareToString(Square sq)
+{
+    if (sq == NO_SQUARE) return "-";
+    const char file = static_cast<char>('a' + fileOf(sq));
+    const char rank = static_cast<char>('1' + rankOf(sq));
+    return {file, rank};
+}
+constexpr Square mapStringToSquare(std::string_view squareStr)
+{
+    return makeSquare(static_cast<File>(squareStr[0] - 'a'), static_cast<Rank>(squareStr[1] - '1'));
+}
+static constexpr std::array<int, 8> ALL_DIRECTIONS = {
+    FILES_COUNT, -FILES_COUNT, 1, -1,                        // Rook (0..3)
+    FILES_COUNT - 1, FILES_COUNT + 1, -FILES_COUNT + 1, -FILES_COUNT - 1 // Bishop (4..7)
+};
 
 constexpr Color opposite(Color c) {return static_cast<Color>(c ^ 1);} // WHITE=0 <-> BLACK=1
 constexpr std::array<Piece, SQUARES_COUNT> emptyBoard()
@@ -52,10 +69,10 @@ constexpr std::array<Piece, SQUARES_COUNT> emptyBoard()
 }
 constexpr Bitboard squareBB(Square sq) { return Bitboard{1} << sq; }
 constexpr int popCount(Bitboard b) { return std::popcount(b); }
-constexpr Square lsb(Bitboard b) { return Square(std::countr_zero(b)); }
+constexpr Square lsb(Bitboard b) { assert(b!=0); return Square(std::countr_zero(b)); }
 inline Square popLsb(Bitboard& b)
 {
-    Square s = lsb(b);
+    const Square s = lsb(b);
     b &= b - 1;
     return s;
 }

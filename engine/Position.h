@@ -1,5 +1,6 @@
 #pragma once
 #include "Bitboard.h"
+#include "Move.h"
 
 #include <array>
 #include <cassert>
@@ -22,6 +23,10 @@ struct Position
     int fullmoveCounter = 1;
 
     std::array<Piece, SQUARES_COUNT> board = emptyBoard();
+
+    //Pawn Moves Helpers
+    [[nodiscard]] Rank rankToDoublePush() const     {return sideToMove == WHITE ? RANK_2 : RANK_7;}
+    [[nodiscard]] Rank rankBeforePromotion() const  {return sideToMove == WHITE ? RANK_7 : RANK_2;}
 
     // Piece Updates
     void addPiece(Color c, Piece p, Square sq)
@@ -61,13 +66,22 @@ struct Position
     void print() const;
 
     [[nodiscard]] bool isConsistent() const;
-
+    [[nodiscard]] bool isEnemyPiece(Square sq) const
+    {
+        return pieceOn(sq) != NO_PIECE && colorOn(sq) == opposite(sideToMove);
+    }
     //Pawn Sets
-    [[nodiscard]] Bitboard singlePush() const;
+    /*[[nodiscard]] Bitboard singlePush() const;
     [[nodiscard]] Bitboard doublePush() const;
     [[nodiscard]] Bitboard enCaptures() const;
     [[nodiscard]] Bitboard westPawnCaptures() const;
-    [[nodiscard]] Bitboard eastPawnCaptures() const;
+    [[nodiscard]] Bitboard eastPawnCaptures() const;*/
+
+    //Sliding Pieces Helpers
+    [[nodiscard]] Bitboard squareAttacks(Square sq, Piece directionsType) const;
+
+    //Move Related Methods
+    void makeMove(Move m);
 
 private:
     //loadFen Helpers
@@ -85,4 +99,6 @@ private:
     [[nodiscard]] bool occupancyMatchesPieces() const;
     [[nodiscard]] bool oneKingEach() const;
     [[nodiscard]] bool noPawnsRank1or8() const;
+
+    void walkThrough(Bitboard& bb, Square sq, int direction) const;
 };

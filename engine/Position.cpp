@@ -2,12 +2,15 @@
 
 
 #include <algorithm>
+#include <cassert>
 #include <cctype>
 #include <charconv>
 #include <format>
 #include <iostream>
 #include <ranges>
+#include <span>
 #include <unordered_map>
+#include <vector>
 
 namespace
 {
@@ -41,17 +44,6 @@ namespace
         {'q', 1}
     };
 
-    std::string mapSquareToString(Square sq)
-    {
-        if (sq == NO_SQUARE) return "-";
-        const char file = static_cast<char>('a' + fileOf(sq));
-        const char rank = static_cast<char>('1' + rankOf(sq));
-        return {file, rank};
-    }
-    Square mapStringToSquare(std::string_view squareStr)
-    {
-        return makeSquare(static_cast<File>(squareStr[0] - 'a'), static_cast<Rank>(squareStr[1] - '1'));
-    }
     bool parseNumber(std::string_view text, int& out)
     /*Parses a whole non-negative integer; strings for text such as "12x", "-3" and "" are rejected.*/
     {
@@ -161,6 +153,7 @@ std::string Position::toFen() const
 
     return fen;
 }
+
 FenResult Position::loadFEN(const std::string& fen)
 {
     auto parts = getFenParts(fen);
@@ -213,6 +206,7 @@ bool Position::isConsistent() const
 }
 
 //Pawn Sets
+/*
 Bitboard Position::singlePush() const
 {
     switch (sideToMove)
@@ -258,6 +252,84 @@ Bitboard Position::eastPawnCaptures() const
         return shiftSouthEast(pieces[BLACK][PAWN], 1, 1) & occupancy[WHITE];
     }
     return 0;
+}*/
+
+//Sliding Pieces Helpers
+Bitboard Position::squareAttacks(Square sq, Piece directionsType) const
+// works regardless if there is a rook/bishop/queen in the square, use with caution
+{
+    assert(directionsType != PAWN && directionsType != KNIGHT && directionsType != KING);
+    const auto directions =
+        (directionsType == ROOK)
+            ? std::span{ALL_DIRECTIONS}.first(4)
+            : (directionsType == BISHOP)
+            ? std::span{ALL_DIRECTIONS}.last(4)
+            : std::span{ALL_DIRECTIONS};
+    Bitboard attacks = 0;
+    for (const auto direction : directions)
+    {
+        walkThrough(attacks, sq, direction);
+    }
+    return attacks;
+}
+
+//Move Related Methods
+void Position::makeMove(Move m)
+{
+    //Extract move details
+    Square  fromSquare  = from(m);
+    Square  toSquare    = to(m);
+    Flag    moveFlag    = flag(m);
+
+    const Piece movedPiece = pieceOn(fromSquare);
+
+    //Capture if needed
+    if (isCapture(m))
+    {
+        if (moveFlag != EN_PASSANT)
+            removePiece(opposite(sideToMove), pieceOn(toSquare), toSquare);
+        else
+            removePiece(opposite(sideToMove), PAWN, static_cast<Square>(epSquare - (sideToMove == WHITE ? FILES_COUNT : -FILES_COUNT)));
+    }
+
+    //Move the Piece
+    movePiece(sideToMove, pieceOn(fromSquare), fromSquare, toSquare);
+
+    //Promote the piece if needed
+    if (isPromotion(m))
+    {
+        removePiece(sideToMove, PAWN, toSquare);
+        addPiece(sideToMove, promotingPiece(m), toSquare);
+    }
+
+    //Move the rook (for castling) if needed
+    if (moveFlag == KINGSIDE_CASTLE)
+        movePiece(sideToMove, ROOK, sideToMove == WHITE ? H1 : H8, sideToMove == WHITE ? F1 : F8);
+    if (moveFlag == QUEENSIDE_CASTLE)
+        movePiece(sideToMove, ROOK, sideToMove == WHITE ? A1 : A8, sideToMove == WHITE ? D1 : D8);
+
+    //Update Castling Rights
+    if ((fromSquare == E1 || fromSquare == E8) && movedPiece == KING) //Edge cases (e.g. black king on E1) covered
+        castlingRights &= sideToMove == WHITE ? ~(castlingDict.at('K') | castlingDict.at('Q')) : ~(castlingDict.at('k') | castlingDict.at('q'));
+    if (toSquare == A1 || fromSquare == A1)
+        castlingRights &= ~castlingDict.at('Q');
+    if (toSquare == H1 || fromSquare == H1)
+        castlingRights &= ~castlingDict.at('K');
+    if (toSquare == A8 || fromSquare == A8)
+        castlingRights &= ~castlingDict.at('q');
+    if (toSquare == H8 || fromSquare == H8)
+        castlingRights &= ~castlingDict.at('k');
+
+    //Set En-Passant Square
+    epSquare = moveFlag == DOUBLE_PUSH ? static_cast<Square>(toSquare - (sideToMove == WHITE ? FILES_COUNT : -FILES_COUNT)) : NO_SQUARE;
+
+    //Update Move Counters
+    halfmoveClock = isCapture(m) || movedPiece == PAWN ? 0 : halfmoveClock + 1;
+    if (sideToMove == BLACK) ++fullmoveCounter;
+
+    //Switch sideToMove
+    sideToMove = opposite(sideToMove);
+
 }
 
 //loadFEN Helpers
@@ -418,4 +490,17 @@ bool Position::oneKingEach() const { return popCount(pieces[WHITE][KING]) == 1 &
 bool Position::noPawnsRank1or8() const
 {
     return ((pieces[WHITE][PAWN] | pieces[BLACK][PAWN]) & (rankBB(RANK_1) | rankBB(RANK_8))) == 0;
+}
+
+void Position::walkThrough(Bitboard& bb, Square sq, int direction) const
+{
+    Square prevSquare = sq;
+    for (int nextIntSquare = sq + direction; A1 <= nextIntSquare && nextIntSquare <= H8; nextIntSquare += direction)
+    {
+        const auto thisSquare = static_cast<Square>(nextIntSquare);
+        if (std::abs(fileOf(thisSquare) - fileOf(prevSquare)) > 1) break; //if we wrapped around the board
+        bb |= squareBB(thisSquare);
+        if (pieceOn(thisSquare) != NO_PIECE) break;
+        prevSquare = thisSquare;
+    }
 }
