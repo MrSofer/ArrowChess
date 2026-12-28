@@ -9,9 +9,12 @@ bool isSquareAttacked(const Position& position, Square sq, Color defenderColor);
 
 void generatePawnMoves(const Position& position, MoveList& moveList);
 void generateNonPawnMoves(const Position& position, MoveList& moveList, Piece pieceType);
-/*void generateKingMoves(const Position& position, MoveList& moveList);*/
+void generateCastlingMoves(const Position& position, MoveList& moveList);
 
 
 void addMoves(const Position& position, MoveList& moveList, Square currentPieceSquare, Bitboard possibleMoves);
 
 Bitboard getPieceAttacks(const Position& position, Square pieceSquare, Piece pieceType);
+
+bool legalityFilter(const Position& position, Move m);
+bool canCastle(const Position& position, Flag castlingType);

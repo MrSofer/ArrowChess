@@ -39,11 +39,13 @@ constexpr int COLORS_COUNT = 2;
 constexpr int PIECES_COUNT = 6;
 constexpr Bitboard FILE_A_BB = 0x01'01'01'01'01'01'01'01ULL;
 constexpr Bitboard RANK_1_BB = 0x00'00'00'00'00'00'00'FFULL;
+constexpr int HALFMOVE_LIMIT = 100;
 
 //Square Helpers
 constexpr Square makeSquare(File f, Rank r) { return static_cast<Square>(r * FILES_COUNT + f); }
-constexpr File fileOf(Square s) { return static_cast<File>(s & 7); } // s % 8
-constexpr Rank rankOf(Square s) { return static_cast<Rank>(s >> 3); } // s / 8
+constexpr File fileOf(Square sq) { return static_cast<File>(sq & 7); } // sq % 8
+constexpr Rank rankOf(Square sq) { return static_cast<Rank>(sq >> 3); } // sq / 8
+constexpr Color squareColor(Square sq) {return static_cast<Color>((static_cast<int>(fileOf(sq)) + static_cast<int>(rankOf(sq)) + 1) % 2);}
 constexpr std::string mapSquareToString(Square sq)
 {
     if (sq == NO_SQUARE) return "-";

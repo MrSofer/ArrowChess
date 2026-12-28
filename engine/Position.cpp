@@ -1,6 +1,5 @@
 #include "Position.h"
 
-
 #include <algorithm>
 #include <cassert>
 #include <cctype>
@@ -10,7 +9,6 @@
 #include <ranges>
 #include <span>
 #include <unordered_map>
-#include <vector>
 
 namespace
 {
@@ -322,6 +320,8 @@ void Position::makeMove(Move m)
 
     //Set En-Passant Square
     epSquare = moveFlag == DOUBLE_PUSH ? static_cast<Square>(toSquare - (sideToMove == WHITE ? FILES_COUNT : -FILES_COUNT)) : NO_SQUARE;
+    if (epSquare != NO_SQUARE && (PAWN_ATTACKS[sideToMove][epSquare] & pieces[opposite(sideToMove)][PAWN]) == 0)
+        epSquare = NO_SQUARE;
 
     //Update Move Counters
     halfmoveClock = isCapture(m) || movedPiece == PAWN ? 0 : halfmoveClock + 1;

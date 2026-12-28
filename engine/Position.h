@@ -83,6 +83,7 @@ struct Position
     //Move Related Methods
     void makeMove(Move m);
 
+
 private:
     //loadFen Helpers
     FenResult placePieces(std::string_view fenPieces);
