@@ -2,13 +2,13 @@
 #include "MoveGen.h"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
-#include <stdexcept>
 
 
 namespace
 {
-    static std::string repetitionKey(const Position& pos)
+    std::string repetitionKey(const Position& pos)
     {
         const std::string fen = pos.toFen();
         return fen.substr(0, fen.rfind(' ', fen.rfind(' ') - 1));
@@ -41,9 +41,68 @@ std::optional<GameResult> Game::gameOver() const
     return std::nullopt;
 }
 
+NetworkInput Game::encodePosition() const
+{
+    NetworkInput encodedPosition{};
+    const int flip = currentPosition.sideToMove == WHITE ? 0 : 56;
+    Square thisSquare;
+    for (int piecePlane = KING; piecePlane <= PAWN; ++piecePlane)
+    {
+        auto usPieceBoard = currentPosition.pieces[currentPosition.sideToMove][piecePlane];
+        while (usPieceBoard)
+        {
+            thisSquare = popLsb(usPieceBoard);
+            encodedPosition[piecePlane*SQUARES_COUNT + (thisSquare ^ flip)] = 1;
+        }
+        auto themPieceBoard = currentPosition.pieces[opposite(currentPosition.sideToMove)][piecePlane];
+        while (themPieceBoard)
+        {
+            thisSquare = popLsb(themPieceBoard);
+            encodedPosition[(PIECES_COUNT + piecePlane)*SQUARES_COUNT + (thisSquare ^ flip)] = 1;
+        }
+    }
+
+    const int castlingFlip = currentPosition.sideToMove == WHITE ? 0 : 2;
+    for (unsigned int rightToCheck = 8; rightToCheck; rightToCheck >>= 1)
+    {
+        if ((currentPosition.castlingRights & rightToCheck) != 0)
+        {
+            for (int i = 0; i < 64; ++i)
+                encodedPosition[((15 - std::countr_zero(rightToCheck)) ^ castlingFlip)*SQUARES_COUNT + i] = 1;
+        }
+    }
+
+    if (currentPosition.epSquare != NO_SQUARE)
+        encodedPosition[16*SQUARES_COUNT + (currentPosition.epSquare ^ flip)] = 1;
+
+    const float encodedHalfmove = static_cast<float>(currentPosition.halfmoveClock) / 100.f;
+    for (int i = 0; i < 64; ++i)
+        encodedPosition[17*SQUARES_COUNT + i] = encodedHalfmove;
+
+    if (repetitionsDict.find(repetitionKey(currentPosition))->second > 1)
+    {
+        for (int i = 0; i < 64; ++i)
+            encodedPosition[18*SQUARES_COUNT + i] = 1;
+    }
+
+    return encodedPosition;
+}
+
+std::optional<Move> Game::findMove(const std::string& uci) const
+{
+    MoveList moveList{};
+    generateMoves(currentPosition, moveList);
+    for (Move& m : moveList)
+    {
+        if (toUCI(m) == uci)
+            return m;
+    }
+    return std::nullopt;
+}
+
 std::optional<GameResult> Game::checkmateOrStalemate() const
 {
-    MoveList moveList;
+    MoveList moveList{};
     generateMoves(currentPosition, moveList);
     if (moveList.empty())
         return (isSquareAttacked(currentPosition, lsb(currentPosition.pieces[currentPosition.sideToMove][KING]), currentPosition.sideToMove))
@@ -121,7 +180,7 @@ void Game::record()
 
 void Engine::expand(Node& node) const
 {
-    MoveList moveList;
+    MoveList moveList{};
     generateMoves(game.currentPosition, moveList);
 
     for (Move m : moveList)

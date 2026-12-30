@@ -10,6 +10,9 @@
 
 constexpr int LAMBDA = 1;
 constexpr float C_PUCT = 1.5;
+constexpr int PLANES_COUNT = 19;
+
+using NetworkInput = std::array<float, PLANES_COUNT * SQUARES_COUNT>;
 
 enum GameResult : int{
     BLACK_WINS = -1,
@@ -26,6 +29,9 @@ struct Game{
     void play(Move m);
     void undo();
     [[nodiscard]] std::optional<GameResult> gameOver() const;
+
+    [[nodiscard]] NetworkInput encodePosition() const;
+    [[nodiscard]] std::optional<Move> findMove(const std::string& uci) const;
 
 private:
     [[nodiscard]] std::optional<GameResult> checkmateOrStalemate() const;

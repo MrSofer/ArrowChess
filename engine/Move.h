@@ -7,6 +7,7 @@
 #include "Bitboard.h"
 
 using Move = uint16_t;
+using MoveIndex = uint16_t;
 using MoveList = std::vector<Move>;
 
 enum Flag : int{
@@ -25,6 +26,22 @@ constexpr Flag flag(Move m)     {return static_cast<Flag>((0xF000 & m) >> 12);} 
 constexpr bool isCapture(Move m)        {return flag(m) == CAPTURE || flag(m) == EN_PASSANT || (QUEEN_PROMOTION_CAPTURE <= flag(m) && flag(m) <= KNIGHT_PROMOTION_CAPTURE);}
 constexpr bool isPromotion(Move m)      {return flag(m) & 8;}
 constexpr Piece promotingPiece(Move m)  {assert(isPromotion(m)); return static_cast<Piece>(QUEEN + (flag(m) % 4));}
+constexpr MoveIndex moveToIndex(Move m, Color c)
+{
+    if (c == BLACK) m ^= 0xE38; // flip the ranks
+    switch (flag(m))
+    {
+    case ROOK_PROMOTION:
+    case ROOK_PROMOTION_CAPTURE:
+    case BISHOP_PROMOTION:
+    case BISHOP_PROMOTION_CAPTURE:
+    case KNIGHT_PROMOTION:
+    case KNIGHT_PROMOTION_CAPTURE:
+        return static_cast<MoveIndex>(4096 + (promotingPiece(m) - ROOK)*24 + fileOf(to(m))*3 + (fileOf(to(m)) - fileOf(from(m))) + 1);
+    default:
+        return m & 0x0FFF;
+    }
+}
 
 constexpr std::string toUCI(Move m)
 {
